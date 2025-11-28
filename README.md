@@ -30,6 +30,13 @@ Halcyon Flight Computer/
 
 ## Setup Instructions
 
+### 0. Prerequisites
+
+**Install PlatformIO:**
+- Install [VS Code](https://code.visualstudio.com/)
+- Install the [PlatformIO IDE extension](https://platformio.org/install/ide?install=vscode) from VS Code marketplace
+- Or install [PlatformIO Core (CLI)](https://docs.platformio.org/en/latest/core/installation/index.html) if you prefer command-line only
+
 ### 1. Firmware Upload
 
 ```bash
