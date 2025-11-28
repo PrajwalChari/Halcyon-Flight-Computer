@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Halcyon Flight Computer</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #393a3f 0%, #474c8a 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .connection-panel {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        
+        .connection-panel input {
+            padding: 10px 15px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+            flex: 1;
+            max-width: 200px;
+        }
+        
+        .connection-panel button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .btn-connect {
+            background: #667eea;
+            color: white;
+        }
+        
+        .btn-connect:hover {
+            background: #5568d3;
+        }
+        
+        .btn-disconnect {
+            background: #ff6b6b;
+            color: white;
+        }
+        
+        .btn-disconnect:hover {
+            background: #ff5252;
+        }
+        
+        .status-indicator {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: #ff6b6b;
+            animation: pulse 2s infinite;
+        }
+        
+        .status-indicator.connected {
+            background: #51cf66;
+            animation: none;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .readings-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .reading-card {
+            background: white;
+            border-radius: 10px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            text-align: center;
+            transition: transform 0.3s;
+        }
+        
+        .reading-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .reading-label {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .reading-value {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .reading-unit {
+            color: #999;
+            font-size: 14px;
+        }
+        
+        .temp-value { color: #3498db; }
+        .pressure-value { color: #2ecc71; }
+        .altitude-value { color: #e74c3c; }
+        .accel-value { color: #f39c12; }
+        .gyro-value { color: #9b59b6; }
+        
+        .visualization-3d {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            height: fit-content;
+            position: sticky;
+            top: 20px;
+        }
+        
+        .visualization-3d h2 {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #333;
+            text-align: center;
+        }
+        
+        #rocket3DCanvas {
+            width: 100%;
+            height: 400px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        }
+        
+        .orientation-info {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-top: 15px;
+        }
+        
+        .orientation-box {
+            background: #f8f9fa;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        .orientation-label {
+            font-size: 11px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+        }
+        
+        .orientation-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #333;
+        }
+        
+        .calibration-btn {
+            width: 100%;
+            padding: 12px;
+            margin-top: 15px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        
+        .calibration-btn:hover {
+            background: #5568d3;
+        }
+        
+        .split-container {
+            display: grid;
+            grid-template-columns: 450px 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .left-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .charts-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        
+        .chart-controls {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            background: white;
+            padding: 15px 20px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .toggle-switch {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .toggle-switch label {
+            font-weight: 600;
+            color: #333;
+            margin: 0;
+        }
+        
+        .toggle-checkbox {
+            width: 50px;
+            height: 24px;
+            background: #ccc;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            position: relative;
+            transition: background 0.3s;
+            appearance: none;
+            padding: 0;
+        }
+        
+        .toggle-checkbox:checked {
+            background: #27ae60;
+        }
+        
+        .toggle-checkbox::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            top: 2px;
+            left: 2px;
+            transition: left 0.3s;
+        }
+        
+        .toggle-checkbox:checked::after {
+            left: 28px;
+        }
+        
+        .chart-box {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            height: 250px;
+        }
+        
+        .chart-box canvas {
+            max-height: 200px;
+        }
+        
+        .chart-title {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #333;
+        }
+        
+        .status-text {
+            color: #666;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+        
+        .health-panel-wrapper {
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: row;
+            flex-wrap: nowrap;
+            justify-content: space-around;
+            align-items: center;
+            gap: 15px;
+            overflow-x: auto;
+            transition: background 0.3s ease;
+        }
+        
+        .health-panel-wrapper.disconnected {
+            background: linear-gradient(135deg, #34495e 0%, #2c3e50 100%);
+        }
+        
+        .health-panel-wrapper.connected {
+            background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
+        }
+        
+        .health-item-box {
+            flex: 0 0 auto;
+            min-width: 130px;
+            padding: 12px 15px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .health-item-label {
+            font-size: 10px;
+            color: rgba(255,255,255,0.9);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+        
+        .health-item-value {
+            font-size: 16px;
+            font-weight: bold;
+            color: #ffffff;
+        }
+        
+        .health-status-dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #e74c3c;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Halcyon Flight Computer</h1>
+            <p>Real-time Sensor Dashboard</p>
+        </header>
+        
+        <div class="connection-panel">
+            <div class="status-indicator" id="statusIndicator"></div>
+            <span id="statusText">Disconnected</span>
+            <input type="text" id="portInput" placeholder="COM6" value="COM6">
+            <button class="btn-connect" onclick="connectDevice()">Connect</button>
+            <button class="btn-disconnect" onclick="disconnectDevice()">Disconnect</button>
+        </div>
+        
+        <div class="readings-grid">
+            <div class="reading-card">
+                <div class="reading-label">Temperature</div>
+                <div class="reading-value temp-value" id="tempValue">--</div>
+                <div class="reading-unit">°C</div>
+            </div>
+            
+            <div class="reading-card">
+                <div class="reading-label">Pressure</div>
+                <div class="reading-value pressure-value" id="pressureValue">--</div>
+                <div class="reading-unit">hPa</div>
+            </div>
+            
+            <div class="reading-card">
+                <div class="reading-label">Altitude</div>
+                <div class="reading-value altitude-value" id="altitudeValue">--</div>
+                <div class="reading-unit">m</div>
+            </div>
+            
+            <div class="reading-card">
+                <div class="reading-label">Accel X</div>
+                <div class="reading-value accel-value" id="accelXValue">--</div>
+                <div class="reading-unit">m/s²</div>
+            </div>
+            
+            <div class="reading-card">
+                <div class="reading-label">Accel Y</div>
+                <div class="reading-value accel-value" id="accelYValue">--</div>
+                <div class="reading-unit">m/s²</div>
+            </div>
+            
+            <div class="reading-card">
+                <div class="reading-label">Accel Z</div>
+                <div class="reading-value accel-value" id="accelZValue">--</div>
+                <div class="reading-unit">m/s²</div>
+            </div>
+            
+            <div class="reading-card">
+                <div class="reading-label">Gyro X</div>
+                <div class="reading-value gyro-value" id="gyroXValue">--</div>
+                <div class="reading-unit">rad/s</div>
+            </div>
+            
+            <div class="reading-card">
+                <div class="reading-label">Gyro Y</div>
+                <div class="reading-value gyro-value" id="gyroYValue">--</div>
+                <div class="reading-unit">rad/s</div>
+            </div>
+            
+            <div class="reading-card">
+                <div class="reading-label">Gyro Z</div>
+                <div class="reading-value gyro-value" id="gyroZValue">--</div>
+                <div class="reading-unit">rad/s</div>
+            </div>
+        </div>
+        
+        <!-- Sensor Health Status Panels -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px;">
+            <!-- BMP280 Health -->
+            <div id="bmp280HealthPanel" style="display: flex; flex-direction: row; flex-wrap: nowrap; justify-content: space-around; align-items: center; gap: 8px; padding: 15px; border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.2); background: linear-gradient(135deg, #34495e 0%, #2c3e50 100%); transition: background 0.3s ease;">
+                <div class="health-item-box" style="min-width: 100px; padding: 10px 12px;">
+                    <div class="health-item-label">BMP280</div>
+                    <div class="health-item-value"><span class="health-status-dot" id="bmp280Status"></span><span id="bmp280StatusText">Offline</span></div>
+                </div>
+                
+                <div class="health-item-box" style="padding: 10px 12px;">
+                    <div class="health-item-label">Last Update</div>
+                    <div class="health-item-value" id="bmp280LastUpdate">Never</div>
+                </div>
+                
+                <div class="health-item-box" style="padding: 10px 12px;">
+                    <div class="health-item-label">Rate</div>
+                    <div class="health-item-value" id="bmp280Rate">0 Hz</div>
+                </div>
+                
+                <div class="health-item-box" style="padding: 10px 12px;">
+                    <div class="health-item-label">Uptime</div>
+                    <div class="health-item-value" id="bmp280Uptime">0s</div>
+                </div>
+                
+                <div class="health-item-box" style="padding: 10px 12px;">
+                    <div class="health-item-label">Readings</div>
+                    <div class="health-item-value" id="bmp280Count">0</div>
+                </div>
+            </div>
+
+            <!-- MPU6050 Health -->
+            <div id="mpu6050HealthPanel" style="display: flex; flex-direction: row; flex-wrap: nowrap; justify-content: space-around; align-items: center; gap: 8px; padding: 15px; border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.2); background: linear-gradient(135deg, #34495e 0%, #2c3e50 100%); transition: background 0.3s ease;">
+                <div class="health-item-box" style="min-width: 100px; padding: 10px 12px;">
+                    <div class="health-item-label">MPU6050</div>
+                    <div class="health-item-value"><span class="health-status-dot" id="mpu6050Status"></span><span id="mpu6050StatusText">Offline</span></div>
+                </div>
+                
+                <div class="health-item-box" style="padding: 10px 12px;">
+                    <div class="health-item-label">Last Update</div>
+                    <div class="health-item-value" id="mpu6050LastUpdate">Never</div>
+                </div>
+                
+                <div class="health-item-box" style="padding: 10px 12px;">
+                    <div class="health-item-label">Rate</div>
+                    <div class="health-item-value" id="mpu6050Rate">0 Hz</div>
+                </div>
+                
+                <div class="health-item-box" style="padding: 10px 12px;">
+                    <div class="health-item-label">Readings</div>
+                    <div class="health-item-value" id="mpu6050Count">0</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Split Layout: 3D Visualization (Left) and Charts (Right) -->
+        <div class="split-container">
+            <!-- Left Panel: 3D Rocket Visualization -->
+            <div class="left-panel">
+                <div class="visualization-3d">
+                    <h2>3D Flight Computer Orientation</h2>
+                    <div id="rocket3DCanvas"></div>
+                    <div class="orientation-info">
+                        <div class="orientation-box">
+                            <div class="orientation-label">Roll (Y)</div>
+                            <div class="orientation-value" id="rollValue">0°</div>
+                        </div>
+                        <div class="orientation-box">
+                            <div class="orientation-label">Pitch (X)</div>
+                            <div class="orientation-value" id="pitchValue">0°</div>
+                        </div>
+                        <div class="orientation-box">
+                            <div class="orientation-label">Yaw (Z)</div>
+                            <div class="orientation-value" id="yawValue">0°</div>
+                        </div>
+                    </div>
+                    <button class="calibration-btn" onclick="calibrateOrientation()">Calibrate Zero Position</button>
+                </div>
+            </div>
+            
+            <!-- Right Panel: Charts -->
+            <div class="right-panel">
+                <div class="chart-controls">
+                    <div class="toggle-switch">
+                        <label for="chartModeToggle">Full Trend Mode:</label>
+                        <input type="checkbox" id="chartModeToggle" class="toggle-checkbox">
+                    </div>
+                    <span style="color: #666; font-size: 14px;" id="chartModeLabel">OFF - Charts reset at 300 points</span>
+                </div>
+                
+                <div class="charts-container">
+                    <div class="chart-box">
+                        <div class="chart-title">Temperature Over Time</div>
+                        <canvas id="tempChart"></canvas>
+                    </div>
+                    
+                    <div class="chart-box">
+                        <div class="chart-title">Pressure Over Time</div>
+                        <canvas id="pressureChart"></canvas>
+                    </div>
+                    
+                    <div class="chart-box">
+                        <div class="chart-title">Altitude Over Time</div>
+                        <canvas id="altitudeChart"></canvas>
+                    </div>
+                    
+                    <div class="chart-box">
+                        <div class="chart-title">Acceleration Over Time</div>
+                        <canvas id="accelChart"></canvas>
+                    </div>
+                    
+                    <div class="chart-box">
+                        <div class="chart-title">Gyroscope Over Time</div>
+                        <canvas id="gyroChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Initialize Socket.IO connection to Flask backend
+        const socket = io();
+        
+        // Sensor health tracking variables
+        let lastDataTime = null;
+        let readingCount = 0;
+        let connectionTime = null;
+        let isConnected = false;
+        const readingTimestamps = [];
+        
+        // Individual sensor tracking
+        let bmp280LastTime = null;
+        let bmp280Count = 0;
+        let bmp280StartTime = null;
+        let mpu6050LastTime = null;
+        let mpu6050Count = 0;
+        let mpu6050StartTime = null;
+        
+        // Chart mode: true = full trend (accumulate until disconnect), false = rolling window (300 point max)
+        let fullTrendMode = false;
+        
+        // 3D Visualization variables
+        let scene, camera, renderer, rocket;
+        let currentRotation = { x: 0, y: 0, z: 0 };
+        let targetRotation = { x: 0, y: 0, z: 0 };
+        let calibrationOffset = { x: 0, y: 0, z: 0 };
+        
+        // Calibrate current position as zero
+        function calibrateOrientation() {
+            calibrationOffset.x = targetRotation.x;
+            calibrationOffset.y = targetRotation.y;
+            calibrationOffset.z = targetRotation.z;
+            alert('Orientation calibrated! Current position set as zero.');
+        }
+        
+        // Initialize 3D Scene
+        function init3DVisualization() {
+            const container = document.getElementById('rocket3DCanvas');
+            
+            // Create scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1a1a2e);
+            
+            // Create camera
+            camera = new THREE.PerspectiveCamera(75, container.clientWidth / 400, 0.1, 1000);
+            camera.position.z = 5;
+            camera.position.y = 1;
+            
+            // Create renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, 400);
+            container.appendChild(renderer.domElement);
+            
+            // Add lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(5, 10, 5);
+            scene.add(directionalLight);
+            
+            // Create rocket
+            createRocket();
+            
+            // Add grid helper
+            const gridHelper = new THREE.GridHelper(10, 10, 0x444444, 0x222222);
+            scene.add(gridHelper);
+            
+            // Add axis helper
+            const axesHelper = new THREE.AxesHelper(3);
+            scene.add(axesHelper);
+            
+            // Start animation loop
+            animate3D();
+            
+            // Handle window resize
+            window.addEventListener('resize', onWindowResize);
+        }
+        
+        function createRocket() {
+            // Create rocket group
+            rocket = new THREE.Group();
+            
+            // Main body (cylinder) - rotated 90 degrees so nose points into page
+            const bodyGeometry = new THREE.CylinderGeometry(0.3, 0.3, 3, 32);
+            const bodyMaterial = new THREE.MeshPhongMaterial({ 
+                color: 0x667eea,
+                shininess: 100
+            });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.position.z = 0;
+            body.rotation.x = Math.PI / 2; // Rotate 90 degrees to point along Z-axis
+            rocket.add(body);
+            
+            // Nose cone - pointing into the page (negative Z)
+            const noseGeometry = new THREE.ConeGeometry(0.3, 0.8, 32);
+            const noseMaterial = new THREE.MeshPhongMaterial({ 
+                color: 0xff6b6b,
+                shininess: 100
+            });
+            const nose = new THREE.Mesh(noseGeometry, noseMaterial);
+            nose.position.z = -1.9;
+            nose.rotation.x = Math.PI / 2; // Point along Z-axis
+            rocket.add(nose);
+            
+            // Fins (4 fins around the rocket) - adjusted for horizontal orientation
+            const finGeometry = new THREE.BoxGeometry(0.6, 0.8, 0.05);
+            const finMaterial = new THREE.MeshPhongMaterial({ 
+                color: 0x51cf66,
+                shininess: 100
+            });
+            
+            for (let i = 0; i < 4; i++) {
+                const fin = new THREE.Mesh(finGeometry, finMaterial);
+                const angle = (i * Math.PI) / 2;
+                fin.position.x = Math.cos(angle) * 0.3;
+                fin.position.y = Math.sin(angle) * 0.3;
+                fin.position.z = 1.1;
+                fin.rotation.z = angle;
+                rocket.add(fin);
+            }
+            
+            // Engine nozzle - pointing out of the page (positive Z)
+            const nozzleGeometry = new THREE.CylinderGeometry(0.2, 0.35, 0.4, 32);
+            const nozzleMaterial = new THREE.MeshPhongMaterial({ 
+                color: 0x95a5a6,
+                shininess: 100
+            });
+            const nozzle = new THREE.Mesh(nozzleGeometry, nozzleMaterial);
+            nozzle.position.z = 1.7;
+            nozzle.rotation.x = Math.PI / 2;
+            rocket.add(nozzle);
+            
+            // Add reference markers (colored stripes)
+            const stripeGeometry = new THREE.CylinderGeometry(0.31, 0.31, 0.2, 32);
+            const stripeMaterial = new THREE.MeshPhongMaterial({ 
+                color: 0xf39c12
+            });
+            const stripe = new THREE.Mesh(stripeGeometry, stripeMaterial);
+            stripe.position.z = -0.5;
+            stripe.rotation.x = Math.PI / 2;
+            rocket.add(stripe);
+            
+            scene.add(rocket);
+        }
+        
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+            
+            // Smooth interpolation towards target rotation - increased for faster response
+            currentRotation.x += (targetRotation.x - currentRotation.x) * 0.3;
+            currentRotation.y += (targetRotation.y - currentRotation.y) * 0.3;
+            currentRotation.z += (targetRotation.z - currentRotation.z) * 0.3;
+            
+            // Apply rotation to rocket (accounting for calibration offset)
+            // Rocket points along Z-axis: Roll=spin around Z, Pitch=rotate around X, Yaw=rotate around Y
+            if (rocket) {
+                rocket.rotation.z = currentRotation.y - calibrationOffset.y;  // Roll (Y sensor) → spin around Z
+                rocket.rotation.x = currentRotation.x - calibrationOffset.x;  // Pitch (X sensor) → tilt around X
+                rocket.rotation.y = currentRotation.z - calibrationOffset.z;  // Yaw (Z sensor) → turn around Y
+            }
+            
+            renderer.render(scene, camera);
+        }
+        
+        function onWindowResize() {
+            const container = document.getElementById('rocket3DCanvas');
+            camera.aspect = container.clientWidth / 400;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, 400);
+        }
+        
+        function updateRocketOrientation(gyroX, gyroY, gyroZ, accelX, accelY, accelZ) {
+            // Use complementary filter to minimize drift
+            // MPU6050: Y=Roll, X=Pitch, Z=Yaw
+            const dt = 0.02; // Smaller time step reduces integration error
+            const alpha = 0.98; // Higher alpha = faster response, slight drift increase
+            
+            // Calculate pitch and roll from accelerometer (gravity vector)
+            const accelPitch = Math.atan2(accelY, Math.sqrt(accelX * accelX + accelZ * accelZ));
+            const accelRoll = Math.atan2(-accelX, Math.sqrt(accelY * accelY + accelZ * accelZ));
+            
+            // Complementary filter: combine gyro integration with accel correction
+            // Pitch (X sensor data)
+            targetRotation.x = alpha * (targetRotation.x + gyroX * dt) + (1 - alpha) * accelPitch;
+            
+            // Roll (Y sensor data)
+            targetRotation.y = alpha * (targetRotation.y + gyroY * dt) + (1 - alpha) * accelRoll;
+            
+            // Yaw (Z sensor data) - no accelerometer correction available, pure integration
+            targetRotation.z += gyroZ * dt;
+            
+            // Convert to degrees for display (accounting for calibration offset)
+            // MPU6050: Roll = Y axis, Pitch = X axis, Yaw = Z axis
+            const rollDeg = ((targetRotation.y - calibrationOffset.y) * 180 / Math.PI).toFixed(1);
+            const pitchDeg = ((targetRotation.x - calibrationOffset.x) * 180 / Math.PI).toFixed(1);
+            const yawDeg = ((targetRotation.z - calibrationOffset.z) * 180 / Math.PI).toFixed(1);
+            
+            document.getElementById('rollValue').textContent = rollDeg + '°';
+            document.getElementById('pitchValue').textContent = pitchDeg + '°';
+            document.getElementById('yawValue').textContent = yawDeg + '°';
+        }
+        
+        // Initialize 3D visualization on page load
+        window.addEventListener('load', init3DVisualization);
+        
+        // Update health metrics every second
+        setInterval(updateHealthMetrics, 1000);
+        
+        // Toggle between rolling window and full trend chart modes
+        document.getElementById('chartModeToggle').addEventListener('change', (e) => {
+            fullTrendMode = e.target.checked;
+            const label = document.getElementById('chartModeLabel');
+            if (fullTrendMode) {
+                label.textContent = 'ON - Full trend accumulating until disconnect';
+            } else {
+                label.textContent = 'OFF - Charts reset at 300 points';
+            }
+        });
+        
+        // Function to update sensor health displays
+        function updateHealthMetrics() {
+            const bmp280Panel = document.getElementById('bmp280HealthPanel');
+            const mpu6050Panel = document.getElementById('mpu6050HealthPanel');
+            
+            // --- BMP280 Panel Updates ---
+            const bmp280StatusText = document.getElementById('bmp280StatusText');
+            
+            if (!isConnected) {
+                bmp280Panel.style.background = 'linear-gradient(135deg, #34495e 0%, #2c3e50 100%)';
+                bmp280StatusText.textContent = 'Offline';
+                document.getElementById('bmp280LastUpdate').textContent = 'Never';
+                document.getElementById('bmp280Rate').textContent = '0 Hz';
+                document.getElementById('bmp280Uptime').textContent = '0s';
+            } else if (bmp280LastTime) {
+                const elapsed = Math.floor((Date.now() - bmp280LastTime) / 1000);
+                if (elapsed < 2) {
+                    bmp280Panel.style.background = 'linear-gradient(135deg, #27ae60 0%, #2ecc71 100%)';
+                    bmp280StatusText.textContent = 'Active';
+                } else {
+                    bmp280Panel.style.background = 'linear-gradient(135deg, #e67e22 0%, #f39c12 100%)';
+                    bmp280StatusText.textContent = 'Stale';
+                }
+                
+                const timeAgo = elapsed < 1 ? 'Now' : `${elapsed}s ago`;
+                document.getElementById('bmp280LastUpdate').textContent = timeAgo;
+                
+                // Calculate BMP280 sample rate
+                const recentBmp280 = readingTimestamps.filter(t => Date.now() - t < 5000);
+                const bmp280Hz = (recentBmp280.length / 5).toFixed(1);
+                document.getElementById('bmp280Rate').textContent = `${bmp280Hz} Hz`;
+                
+                // Calculate uptime
+                if (bmp280StartTime) {
+                    const uptimeSeconds = Math.floor((Date.now() - bmp280StartTime) / 1000);
+                    const minutes = Math.floor(uptimeSeconds / 60);
+                    const seconds = uptimeSeconds % 60;
+                    document.getElementById('bmp280Uptime').textContent = minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`;
+                }
+            } else {
+                bmp280Panel.style.background = 'linear-gradient(135deg, #95a5a6 0%, #7f8c8d 100%)';
+                bmp280StatusText.textContent = 'Waiting';
+                document.getElementById('bmp280Uptime').textContent = '0s';
+            }
+            
+            // --- MPU6050 Panel Updates ---
+            const mpu6050StatusText = document.getElementById('mpu6050StatusText');
+            
+            if (!isConnected) {
+                mpu6050Panel.style.background = 'linear-gradient(135deg, #34495e 0%, #2c3e50 100%)';
+                mpu6050StatusText.textContent = 'Offline';
+                document.getElementById('mpu6050LastUpdate').textContent = 'Never';
+                document.getElementById('mpu6050Rate').textContent = '0 Hz';
+                document.getElementById('mpu6050Count').textContent = '0';
+            } else if (mpu6050LastTime) {
+                const elapsed = Math.floor((Date.now() - mpu6050LastTime) / 1000);
+                if (elapsed < 2) {
+                    mpu6050Panel.style.background = 'linear-gradient(135deg, #27ae60 0%, #2ecc71 100%)';
+                    mpu6050StatusText.textContent = 'Active';
+                } else {
+                    mpu6050Panel.style.background = 'linear-gradient(135deg, #e67e22 0%, #f39c12 100%)';
+                    mpu6050StatusText.textContent = 'Stale';
+                }
+                
+                const timeAgo = elapsed < 1 ? 'Now' : `${elapsed}s ago`;
+                document.getElementById('mpu6050LastUpdate').textContent = timeAgo;
+                
+                // Calculate MPU6050 sample rate
+                const recentMpu6050 = readingTimestamps.filter(t => Date.now() - t < 5000);
+                const mpu6050Hz = (recentMpu6050.length / 5).toFixed(1);
+                document.getElementById('mpu6050Rate').textContent = `${mpu6050Hz} Hz`;
+                document.getElementById('mpu6050Count').textContent = mpu6050Count;
+            } else {
+                mpu6050Panel.style.background = 'linear-gradient(135deg, #95a5a6 0%, #7f8c8d 100%)';
+                mpu6050StatusText.textContent = 'Waiting';
+            }
+        }
+        
+        // Create temperature chart using Chart.js
+        // Displays temperature readings over time (last 50 data points)
+        const tempChart = new Chart(document.getElementById('tempChart'), {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Temperature (°C)',
+                    data: [],
+                    borderColor: '#3498db',
+                    backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                scales: {
+                    y: { beginAtZero: false }
+                }
+            }
+        });
+        
+        // Create pressure chart using Chart.js
+        // Displays pressure readings over time (last 50 data points)
+        const pressureChart = new Chart(document.getElementById('pressureChart'), {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Pressure (hPa)',
+                    data: [],
+                    borderColor: '#2ecc71',
+                    backgroundColor: 'rgba(46, 204, 113, 0.1)',
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                scales: {
+                    y: { beginAtZero: false }
+                }
+            }
+        });
+        
+        // Create altitude chart using Chart.js
+        // Displays altitude readings over time (last 50 data points)
+        const altitudeChart = new Chart(document.getElementById('altitudeChart'), {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Altitude (m)',
+                    data: [],
+                    borderColor: '#e74c3c',
+                    backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                scales: {
+                    y: { beginAtZero: false }
+                }
+            }
+        });
+        
+        // Create acceleration chart using Chart.js
+        // Displays X, Y, Z acceleration readings over time (last 50 data points)
+        const accelChart = new Chart(document.getElementById('accelChart'), {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: 'Accel X (m/s²)',
+                        data: [],
+                        borderColor: '#f39c12',
+                        backgroundColor: 'rgba(243, 156, 18, 0.1)',
+                        tension: 0.4,
+                        fill: false,
+                        borderDash: [0]
+                    },
+                    {
+                        label: 'Accel Y (m/s²)',
+                        data: [],
+                        borderColor: '#f0ad4e',
+                        backgroundColor: 'rgba(240, 173, 78, 0.1)',
+                        tension: 0.4,
+                        fill: false,
+                        borderDash: [5, 5]
+                    },
+                    {
+                        label: 'Accel Z (m/s²)',
+                        data: [],
+                        borderColor: '#d9edf7',
+                        backgroundColor: 'rgba(217, 237, 247, 0.1)',
+                        tension: 0.4,
+                        fill: false,
+                        borderDash: [2, 2]
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                scales: {
+                    y: { beginAtZero: false }
+                }
+            }
+        });
+        
+        // Create gyroscope chart using Chart.js
+        // Displays X, Y, Z gyro readings over time (last 50 data points)
+        const gyroChart = new Chart(document.getElementById('gyroChart'), {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: 'Gyro X (rad/s)',
+                        data: [],
+                        borderColor: '#9b59b6',
+                        backgroundColor: 'rgba(155, 89, 182, 0.1)',
+                        tension: 0.4,
+                        fill: false,
+                        borderDash: [0]
+                    },
+                    {
+                        label: 'Gyro Y (rad/s)',
+                        data: [],
+                        borderColor: '#af7ac5',
+                        backgroundColor: 'rgba(175, 122, 197, 0.1)',
+                        tension: 0.4,
+                        fill: false,
+                        borderDash: [5, 5]
+                    },
+                    {
+                        label: 'Gyro Z (rad/s)',
+                        data: [],
+                        borderColor: '#d7bde2',
+                        backgroundColor: 'rgba(215, 189, 226, 0.1)',
+                        tension: 0.4,
+                        fill: false,
+                        borderDash: [2, 2]
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                scales: {
+                    y: { beginAtZero: false }
+                }
+            }
+        });
+        
+        // Listen for connection response from server
+        socket.on('connection_response', (data) => {
+            console.log(data);
+        });
+        
+        // Main handler for sensor data updates from backend
+        // Called whenever new sensor readings arrive from the microcontroller
+        socket.on('sensor_update', (data) => {
+            const readings = data.readings;
+            
+            // Track health metrics
+            lastDataTime = Date.now();
+            readingTimestamps.push(Date.now());
+            // Keep only last 10 seconds of timestamps
+            while (readingTimestamps.length > 0 && Date.now() - readingTimestamps[0] > 10000) {
+                readingTimestamps.shift();
+            }
+            
+            // Track BMP280 sensor updates
+            if (readings.temperature !== undefined && readings.pressure !== undefined && readings.altitude !== undefined) {
+                if (!bmp280StartTime) bmp280StartTime = Date.now();
+                bmp280LastTime = Date.now();
+                bmp280Count++;
+            }
+            
+            // Track MPU6050 sensor updates
+            if (readings.accel_x !== undefined && readings.gyro_x !== undefined) {
+                if (!mpu6050StartTime) mpu6050StartTime = Date.now();
+                mpu6050LastTime = Date.now();
+                mpu6050Count++;
+            }
+            
+            // Update current reading displays with latest values
+            if (readings.temperature !== undefined) {
+                document.getElementById('tempValue').textContent = readings.temperature.toFixed(2);
+                readingCount++;
+            }
+            
+            if (readings.pressure !== undefined) {
+                document.getElementById('pressureValue').textContent = readings.pressure.toFixed(2);
+            }
+            
+            if (readings.altitude !== undefined) {
+                document.getElementById('altitudeValue').textContent = readings.altitude.toFixed(2);
+            }
+            
+            if (readings.accel_x !== undefined) {
+                document.getElementById('accelXValue').textContent = readings.accel_x.toFixed(2);
+            }
+            
+            if (readings.accel_y !== undefined) {
+                document.getElementById('accelYValue').textContent = readings.accel_y.toFixed(2);
+            }
+            
+            if (readings.accel_z !== undefined) {
+                document.getElementById('accelZValue').textContent = readings.accel_z.toFixed(2);
+            }
+            
+            if (readings.gyro_x !== undefined) {
+                document.getElementById('gyroXValue').textContent = readings.gyro_x.toFixed(2);
+            }
+            
+            if (readings.gyro_y !== undefined) {
+                document.getElementById('gyroYValue').textContent = readings.gyro_y.toFixed(2);
+            }
+            
+            if (readings.gyro_z !== undefined) {
+                document.getElementById('gyroZValue').textContent = readings.gyro_z.toFixed(2);
+            }
+            
+            // Update 3D rocket visualization
+            if (readings.gyro_x !== undefined && readings.gyro_y !== undefined && readings.gyro_z !== undefined &&
+                readings.accel_x !== undefined && readings.accel_y !== undefined && readings.accel_z !== undefined) {
+                updateRocketOrientation(
+                    readings.gyro_x,
+                    readings.gyro_y,
+                    readings.gyro_z,
+                    readings.accel_x,
+                    readings.accel_y,
+                    readings.accel_z
+                );
+            }
+            
+            // Add new data point to all charts simultaneously
+            // Only add when all sensor readings are available
+            if (readings.temperature !== undefined && readings.pressure !== undefined && readings.altitude !== undefined &&
+                readings.accel_x !== undefined && readings.accel_y !== undefined && readings.accel_z !== undefined &&
+                readings.gyro_x !== undefined && readings.gyro_y !== undefined && readings.gyro_z !== undefined) {
+                
+                const pointLabel = tempChart.data.labels.length;
+                
+                // Add temperature data point
+                tempChart.data.labels.push(pointLabel);
+                tempChart.data.datasets[0].data.push(readings.temperature);
+                if (!fullTrendMode && tempChart.data.labels.length > 50) {
+                    tempChart.data.labels.shift();
+                    tempChart.data.datasets[0].data.shift();
+                }
+                
+                // Add pressure data point
+                pressureChart.data.labels.push(pointLabel);
+                pressureChart.data.datasets[0].data.push(readings.pressure);
+                if (!fullTrendMode && pressureChart.data.labels.length > 50) {
+                    pressureChart.data.labels.shift();
+                    pressureChart.data.datasets[0].data.shift();
+                }
+                
+                // Add altitude data point
+                altitudeChart.data.labels.push(pointLabel);
+                altitudeChart.data.datasets[0].data.push(readings.altitude);
+                if (!fullTrendMode && altitudeChart.data.labels.length > 50) {
+                    altitudeChart.data.labels.shift();
+                    altitudeChart.data.datasets[0].data.shift();
+                }
+                
+                // Add acceleration data points
+                accelChart.data.labels.push(pointLabel);
+                accelChart.data.datasets[0].data.push(readings.accel_x);
+                accelChart.data.datasets[1].data.push(readings.accel_y);
+                accelChart.data.datasets[2].data.push(readings.accel_z);
+                if (!fullTrendMode && accelChart.data.labels.length > 50) {
+                    accelChart.data.labels.shift();
+                    accelChart.data.datasets[0].data.shift();
+                    accelChart.data.datasets[1].data.shift();
+                    accelChart.data.datasets[2].data.shift();
+                }
+                
+                // Add gyroscope data points
+                gyroChart.data.labels.push(pointLabel);
+                gyroChart.data.datasets[0].data.push(readings.gyro_x);
+                gyroChart.data.datasets[1].data.push(readings.gyro_y);
+                gyroChart.data.datasets[2].data.push(readings.gyro_z);
+                if (!fullTrendMode && gyroChart.data.labels.length > 50) {
+                    gyroChart.data.labels.shift();
+                    gyroChart.data.datasets[0].data.shift();
+                    gyroChart.data.datasets[1].data.shift();
+                    gyroChart.data.datasets[2].data.shift();
+                }
+                
+                // Update all charts with no animation to maintain smooth updates
+                tempChart.update('none');
+                pressureChart.update('none');
+                altitudeChart.update('none');
+                accelChart.update('none');
+                gyroChart.update('none');
+            }
+        });
+        
+        // Listen for connection status changes from server
+        // Updates UI to show connected/disconnected state
+        socket.on('connection_status', (data) => {
+            const indicator = document.getElementById('statusIndicator');
+            const statusText = document.getElementById('statusText');
+            
+            if (data.status === 'connected') {
+                indicator.classList.add('connected');
+                statusText.textContent = `Connected to ${data.port}`;
+                isConnected = true;
+                connectionTime = Date.now();
+                lastDataTime = null;
+                readingCount = 0;
+                readingTimestamps.length = 0;
+                
+                // Reset sensor tracking
+                bmp280LastTime = null;
+                bmp280Count = 0;
+                bmp280StartTime = null;
+                mpu6050LastTime = null;
+                mpu6050Count = 0;
+                mpu6050StartTime = null;
+            } else {
+                indicator.classList.remove('connected');
+                statusText.textContent = data.error || 'Disconnected';
+                isConnected = false;
+                connectionTime = null;
+                
+                // Reset sensor tracking
+                bmp280LastTime = null;
+                bmp280Count = 0;
+                bmp280StartTime = null;
+                mpu6050LastTime = null;
+                mpu6050Count = 0;
+                mpu6050StartTime = null;
+                
+                // Clear charts if in full trend mode
+                if (fullTrendMode) {
+                    tempChart.data.labels = [];
+                    tempChart.data.datasets[0].data = [];
+                    pressureChart.data.labels = [];
+                    pressureChart.data.datasets[0].data = [];
+                    altitudeChart.data.labels = [];
+                    altitudeChart.data.datasets[0].data = [];
+                    accelChart.data.labels = [];
+                    accelChart.data.datasets[0].data = [];
+                    accelChart.data.datasets[1].data = [];
+                    accelChart.data.datasets[2].data = [];
+                    gyroChart.data.labels = [];
+                    gyroChart.data.datasets[0].data = [];
+                    gyroChart.data.datasets[1].data = [];
+                    gyroChart.data.datasets[2].data = [];
+                    tempChart.update('none');
+                    pressureChart.update('none');
+                    altitudeChart.update('none');
+                    accelChart.update('none');
+                    gyroChart.update('none');
+                }
+            }
+        });
+        
+        // Connect to device: sends COM port to backend and initiates serial connection
+        function connectDevice() {
+            const port = document.getElementById('portInput').value || 'COM6';
+            socket.emit('connect_device', { port });
+        }
+        
+        // Disconnect from device: closes serial connection on backend
+        function disconnectDevice() {
+            socket.emit('disconnect_device');
+        }
+    </script>
+</body>
+</html>
